@@ -40,6 +40,11 @@ test("archive page offers issue picker and follows system theme by default", asy
   assert.match(html, /id="issue"/);
   assert.match(html, /:root:not\(\[data-theme\]\)/);
   assert.match(html, /prefers-color-scheme: dark/);
+  assert.match(html, /role="switch" aria-label="Dark theme" aria-checked="false"/);
+  assert.match(html, /theme-toggle-sun/);
+  assert.match(html, /theme-toggle-moon/);
+  assert.match(html, /theme-toggle-thumb/);
+  assert.doesNotMatch(html, />Theme<\/button>/);
 });
 
 test("newsletter page offers select and copy controls for the rendered article", async () => {

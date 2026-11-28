@@ -42,6 +42,7 @@ test("landing page shows the work-in-progress note and placeholder year/week pic
   assert.match(html, /<option value="" selected>--Week--<\/option>/);
   assert.match(html, /<select id="week" disabled>/);
   assert.match(html, /Choose a year, then a week to view a newsletter/);
+  assert.match(html, /id="select-newsletter"[^>]+aria-label="Select all newsletter text"[^>]+hidden/);
   assert.doesNotMatch(html, /class="newsletter"/);
   assert.doesNotMatch(html, /loadIssue\(/);
 });
@@ -71,15 +72,23 @@ test("year archive lists available issues in descending order with dates", async
   assert.doesNotMatch(html, /Week 52 · Dec 28, 2020–Jan 3, 2021/);
   assert.match(html, /:root:not\(\[data-theme\]\)/);
   assert.match(html, /prefers-color-scheme: dark/);
+  assert.match(html, /<main class="archive-browser">\s*<h1>Browse newsletters<\/h1>/);
+  assert.match(html, /\.archive-browser > h1 \{ display: none; \}/);
+  assert.match(html, /id="select-newsletter" class="select-newsletter"[^>]+aria-label="Select all newsletter text"/);
+  assert.match(html, /selectNewsletterButton\.hidden = false/);
+  assert.match(html, /document\.querySelector\("#select-newsletter"\)\.hidden = true/);
+  assert.match(html, /selectNodeContents\(article\)/);
+  assert.match(html, /id="newsletter-status"[^>]+role="status"/);
   assert.match(html, /role="switch" aria-label="Dark theme" aria-checked="false"/);
   assert.match(html, /theme-toggle-sun/);
   assert.match(html, /theme-toggle-moon/);
+  assert.ok(html.indexOf('id="select-newsletter"') < html.indexOf('class="theme-toggle"'));
   assert.match(html, /theme-toggle-thumb/);
   assert.match(html, /\.theme-toggle-icon \{ position: absolute; z-index: 1;/);
   assert.match(html, /\.theme-toggle-thumb \{ position: absolute; z-index: 0;/);
   assert.match(html, /grid-template-columns: minmax\(0, \.7fr\) minmax\(0, 1\.3fr\)/);
-  assert.match(html, /\.newsletter-status:empty \{ display: none; \}/);
-  assert.match(html, /\.newsletter-actions button \{ flex: 1 1 0; min-width: 0; \}/);
+  assert.match(html, /\.select-newsletter\[hidden\] \{ display: none; \}/);
+  assert.doesNotMatch(html, /Copy newsletter text/);
   assert.doesNotMatch(html, />Theme<\/button>/);
 });
 
@@ -128,15 +137,13 @@ test("year archive shows future weeks when their newsletter exists", async () =>
   assert.doesNotMatch(html, /disabled>Week/);
 });
 
-test("newsletter page offers select and copy controls for the rendered article", async () => {
+test("newsletter page exposes the header select control without a copy button", async () => {
   const response = await fetchPage("/2020/48/");
   const html = await response.text();
 
   assert.match(html, /class="newsletter-view"/);
-  assert.match(html, /data-newsletter-action="select" aria-label="Select newsletter"/);
-  assert.match(html, /class="mobile-action-label" aria-hidden="true">Select/);
-  assert.match(html, /data-newsletter-action="copy" aria-label="Copy newsletter text"/);
-  assert.match(html, /class="mobile-action-label" aria-hidden="true">Copy/);
-  assert.match(html, /navigator\.clipboard\.writeText\(article\.innerText\)/);
+  assert.match(html, /id="select-newsletter" class="select-newsletter"/);
+  assert.match(html, /Select all newsletter text/);
+  assert.doesNotMatch(html, /Copy newsletter text/);
   assert.match(html, /The newsletter text\./);
 });

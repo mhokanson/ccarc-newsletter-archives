@@ -6,26 +6,19 @@ const newsletter = `<h5>CLARK COUNTY AMATEUR RADIO CLUB 2020 WEEKLY UPDATE #48 -
 
 The newsletter text.`;
 
-function createBucket(year = "2020") {
+function createBucket(year = "2020", availableIssues = ["48", "47"]) {
+  const issues = [...new Set(["48", "47", "46", ...availableIssues])];
   return {
     async list({ prefix = "" } = {}) {
       if (!prefix) return { delimitedPrefixes: [`${year}/`] };
       return {
-        delimitedPrefixes: [`${year}/48/`, `${year}/47/`, `${year}/46/`],
+        delimitedPrefixes: issues.map((issue) => `${year}/${issue}/`),
       };
     },
     async get(key) {
-      if (key === `${year}/48/newsletter.md`) {
-        return new Response(newsletter);
-      }
-      if (key === `${year}/47/newsletter.md`) {
-        return new Response(
-          newsletter
-            .replace("#48", "#47")
-            .replace("November 30, 2026 through December 6", "November 23, 2026 through November 29"),
-        );
-      }
-      return null;
+      const match = key.match(new RegExp(`^${year}/(\\d+)/newsletter\\.md$`));
+      if (!match || !availableIssues.includes(match[1])) return null;
+      return new Response(newsletter.replace("#48", `#${match[1]}`));
     },
   };
 }
@@ -53,7 +46,7 @@ test("landing page shows the work-in-progress note and placeholder year/week pic
   assert.doesNotMatch(html, /loadIssue\(/);
 });
 
-test("year archive offers issue picker and follows system theme by default", async () => {
+test("year archive lists available issues in descending order with dates", async () => {
   const response = await fetchPage("/2020/");
   const html = await response.text();
 
@@ -67,17 +60,15 @@ test("year archive offers issue picker and follows system theme by default", asy
   assert.match(html, /value="48">Week 48 · Nov 30–Dec 6<\/option>/);
   assert.match(html, /value="47">Week 47 · Nov 23–29<\/option>/);
   assert.doesNotMatch(html, /Dec 6 --&gt;/);
-  assert.equal([...html.matchAll(/<option value="\d+"(?: disabled)?[^>]*>Week \d+/g)].length, 56);
-  const weekNumbers = [...html.matchAll(/<option value="(\d+)"(?: disabled)?[^>]*>Week \d+/g)]
+  const weekNumbers = [...html.matchAll(/<option value="(\d+)"[^>]*>Week \d+/g)]
     .map(([, week]) => Number(week));
-  assert.equal(weekNumbers[0], 56);
-  assert.equal(weekNumbers.at(-1), 1);
+  assert.deepEqual(weekNumbers, [48, 47]);
   assert.ok(weekNumbers.every((week, index) => index === 0 || week < weekNumbers[index - 1]));
-  assert.match(html, /<option value="1" disabled>Week 1 · Jan 6–12<\/option>/);
-  assert.match(html, /<option value="46" disabled>Week 46 · Nov 16–22<\/option>/);
+  assert.doesNotMatch(html, /value="46"/);
+  assert.doesNotMatch(html, /disabled>Week/);
   assert.match(html, /<option value="47">Week 47 · Nov 23–29<\/option>/);
   assert.match(html, /<option value="48">Week 48 · Nov 30–Dec 6<\/option>/);
-  assert.match(html, /<option value="52" disabled>Week 52 · Dec 28, 2020–Jan 3, 2021<\/option>/);
+  assert.doesNotMatch(html, /Week 52 · Dec 28, 2020–Jan 3, 2021/);
   assert.match(html, /:root:not\(\[data-theme\]\)/);
   assert.match(html, /prefers-color-scheme: dark/);
   assert.match(html, /role="switch" aria-label="Dark theme" aria-checked="false"/);
@@ -97,21 +88,16 @@ test("year archive only preselects and loads a week when explicitly requested", 
   assert.match(html, /loadIssue\("48"\)/);
 });
 
-test("year archive does not select a week folder without a newsletter target", async () => {
+test("year archive hides a week folder without a newsletter target", async () => {
   const response = await fetchPage("/2020/?week=46");
   const html = await response.text();
 
-  assert.match(html, /<option value="46" disabled>Week 46 · Nov 16–22<\/option>/);
+  assert.doesNotMatch(html, /value="46"/);
   assert.doesNotMatch(html, /loadIssue\("46"\)/);
 });
 
-test("current year archive omits future weeks but includes the current week", async () => {
+test("year archive shows future weeks when their newsletter exists", async () => {
   const year = String(new Date().getUTCFullYear());
-  const response = await fetchPage(`/${year}/`, createBucket(year));
-  const html = await response.text();
-  const optionWeeks = [...html.matchAll(/<option value="(\d+)"(?: disabled)?[^>]*>Week \d+/g)]
-    .map(([, week]) => Number(week));
-
   const firstMonday = new Date(Date.UTC(Number(year), 0, 1));
   firstMonday.setUTCDate(
     ((8 - firstMonday.getUTCDay()) % 7) + 1,
@@ -125,12 +111,18 @@ test("current year archive omits future weeks but includes the current week", as
           56,
           Math.floor((today - firstMonday) / (7 * 24 * 60 * 60 * 1000)) + 1,
         );
+  const nextWeek = expectedCurrentWeek + 1;
+  const response = await fetchPage(
+    `/${year}/`,
+    createBucket(year, [String(nextWeek)]),
+  );
+  const html = await response.text();
+  const optionWeeks = [...html.matchAll(/<option value="(\d+)"(?: disabled)?[^>]*>Week \d+/g)]
+    .map(([, week]) => Number(week));
 
-  assert.equal(optionWeeks.length, expectedCurrentWeek);
-  if (expectedCurrentWeek > 0) {
-    assert.equal(optionWeeks[0], expectedCurrentWeek);
-    assert.equal(optionWeeks.at(-1), 1);
-  }
+  assert.deepEqual(optionWeeks, [nextWeek]);
+  assert.match(html, new RegExp(`<option value="${nextWeek}">Week ${nextWeek} ·`));
+  assert.doesNotMatch(html, /disabled>Week/);
 });
 
 test("newsletter page offers select and copy controls for the rendered article", async () => {

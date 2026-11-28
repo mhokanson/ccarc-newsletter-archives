@@ -12,7 +12,11 @@ export default {
       if (cached) return cached;
     }
 
-    if (pathname === "/" || /^\/\d{4}\/?$/.test(pathname)) {
+    if (pathname === "/") {
+      return cacheResponse(ctx, request, await landingPage(env));
+    }
+
+    if (/^\/\d{4}\/?$/.test(pathname)) {
       return cacheResponse(
         ctx,
         request,
@@ -37,6 +41,27 @@ export default {
     return notFoundPage();
   },
 };
+
+async function landingPage(env) {
+  const years = await discoverYears(env.BUCKET);
+  const latestYear = years[0] || String(new Date().getUTCFullYear());
+
+  return htmlResponse(`<!doctype html>
+<html lang="en">
+<head>
+  ${head("CCARC Newsletter Archives")}
+  <title>CCARC Newsletter Archives</title>
+</head>
+<body>
+  ${header()}
+  <main>
+    <h1>CCARC Newsletter Archives</h1>
+    <p>This archive is a work in progress. I'm working on getting back issues loaded in my spare time, so the collection will grow as I can add them.</p>
+    <p><a class="browse-link" href="/${escapeHtml(latestYear)}/">Browse available newsletters</a></p>
+  </main>
+</body>
+</html>`);
+}
 
 async function browsePage(env, pathname) {
   const years = await discoverYears(env.BUCKET);
@@ -85,13 +110,13 @@ async function browsePage(env, pathname) {
   return htmlResponse(`<!doctype html>
 <html lang="en">
 <head>
-  ${head("Browse the Archives")}
-  <title>Browse the Archives</title>
+  ${head("Browse CCARC Newsletter Archives")}
+  <title>Browse CCARC Newsletter Archives</title>
 </head>
 <body>
   ${header()}
   <main>
-    <h1>Browse the archives</h1>
+    <h1>Browse newsletters</h1>
     <div class="archive-controls">
       <div>
         <label for="year">Year</label>
@@ -314,6 +339,7 @@ function head(title) {
     .site-header { border-bottom: 1px solid currentColor; }
     .header-inner { display: flex; align-items: center; justify-content: space-between; max-width: 800px; margin: 0 auto; padding: 8px 16px; }
     .site-header a { font-size: .875rem; text-decoration: none; color: inherit; }
+    .browse-link { display: inline-block; padding: 10px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: inherit; text-decoration: none; }
     .theme-toggle { position: relative; display: block; flex: 0 0 auto; width: 68px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--foreground); cursor: pointer; }
     .theme-toggle:focus-visible { outline: 3px solid #3182ce; outline-offset: 3px; }
     .theme-toggle-icon { position: absolute; z-index: 1; top: 50%; display: grid; width: 18px; height: 18px; place-items: center; transform: translateY(-50%); }
@@ -355,7 +381,7 @@ function head(title) {
 function header() {
   return `<header class="site-header">
     <div class="header-inner">
-      <a href="/">Clark County Amateur Radio Club</a>
+      <a href="/">CCARC Newsletter Archives</a>
       <button class="theme-toggle" type="button" role="switch" aria-label="Dark theme" aria-checked="false">
         <span class="theme-toggle-icon theme-toggle-sun" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">

@@ -3,6 +3,8 @@
 
 A Cloudflare Worker that serves the Clark County Amateur Radio Club weekly newsletter archive from R2.
 
+The home page explains that the archive is a work in progress; use a year page to browse available issues.
+
 The archive follows the visitor's system light/dark theme by default; the header toggle saves an explicit choice. Newsletter pages include controls to select the rendered newsletter or copy its text.
 
 ## Development

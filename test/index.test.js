@@ -32,8 +32,20 @@ async function fetchPage(path) {
   );
 }
 
-test("archive page offers issue picker and follows system theme by default", async () => {
+test("landing page explains the archive is a work in progress without loading an issue", async () => {
   const response = await fetchPage("/");
+  const html = await response.text();
+
+  assert.match(html, /CCARC Newsletter Archives/);
+  assert.match(html, /work in progress/i);
+  assert.match(html, /back issues loaded in my spare time/i);
+  assert.match(html, /href="\/2026\/">Browse available newsletters/);
+  assert.doesNotMatch(html, /id="issue-pane"/);
+  assert.doesNotMatch(html, /class="newsletter"/);
+});
+
+test("year archive offers issue picker and follows system theme by default", async () => {
+  const response = await fetchPage("/2026/");
   const html = await response.text();
 
   assert.match(html, /id="year"/);

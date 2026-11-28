@@ -117,7 +117,12 @@ async function browsePage(env, pathname, requestedWeek) {
       },
     ),
   );
-  const availableWeeks = weekOptions.filter((option) => option.available);
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const visibleWeekOptions = weekOptions.filter(
+    ({ week }) => getWeekStartDate(selectedYear, week) <= today,
+  );
+  const availableWeeks = visibleWeekOptions.filter((option) => option.available);
   const selectedWeek = availableWeeks.some(
     (option) => option.week === requestedWeek,
   )
@@ -146,7 +151,7 @@ async function browsePage(env, pathname, requestedWeek) {
         <label for="week">Week</label>
         <select id="week" aria-label="Choose newsletter week" onchange="loadIssue(this.value)">
           <option value="" selected>--Week--</option>
-          ${weekOptions.map(({ week, label, available }) => `<option value="${week}"${available ? "" : " disabled"}${week === selectedWeek ? " selected" : ""}>${escapeHtml(label)}</option>`).join("")}
+          ${visibleWeekOptions.map(({ week, label, available }) => `<option value="${week}"${available ? "" : " disabled"}${week === selectedWeek ? " selected" : ""}>${escapeHtml(label)}</option>`).join("")}
         </select>
       </div>
     </div>
@@ -307,10 +312,7 @@ async function readIssueHeading(bucket, year, issue) {
 }
 
 function formatWeekDateRange(year, week) {
-  const start = new Date(Date.UTC(Number(year), 0, 1));
-  const daysUntilMonday = (8 - start.getUTCDay()) % 7;
-  start.setUTCDate(start.getUTCDate() + daysUntilMonday + (Number(week) - 1) * 7);
-
+  const start = getWeekStartDate(year, week);
   const end = new Date(start);
   end.setUTCDate(end.getUTCDate() + 6);
 
@@ -323,6 +325,13 @@ function formatWeekDateRange(year, week) {
     return `${startDate}–${end.getUTCDate()}`;
   }
   return `${startDate}–${endDate}`;
+}
+
+function getWeekStartDate(year, week) {
+  const start = new Date(Date.UTC(Number(year), 0, 1));
+  const daysUntilMonday = (8 - start.getUTCDay()) % 7;
+  start.setUTCDate(daysUntilMonday + (Number(week) - 1) * 7 + 1);
+  return start;
 }
 
 function formatMonthDay(date) {

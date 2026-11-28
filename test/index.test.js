@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../src/index.js";
+
+const newsletter = `<h5>CLARK COUNTY AMATEUR RADIO CLUB 2026 WEEKLY UPDATE #48 - November 30, 2026 through December 6, 2026</h5>
+
+The newsletter text.`;
+
+function createBucket() {
+  return {
+    async list({ prefix = "" } = {}) {
+      if (!prefix) return { delimitedPrefixes: ["2026/"] };
+      return { delimitedPrefixes: ["2026/48/", "2026/47/"] };
+    },
+    async get(key) {
+      if (key === "2026/48/newsletter.md") {
+        return new Response(newsletter);
+      }
+      if (key === "2026/47/newsletter.md") {
+        return new Response(newsletter.replace("#48", "#47"));
+      }
+      return null;
+    },
+  };
+}
+
+async function fetchPage(path) {
+  return worker.fetch(
+    new Request(`https://archives.example${path}`),
+    { BUCKET: createBucket() },
+    { waitUntil() {} },
+  );
+}
+
+test("archive page offers issue picker and follows system theme by default", async () => {
+  const response = await fetchPage("/");
+  const html = await response.text();
+
+  assert.match(html, /id="year"/);
+  assert.match(html, /id="issue"/);
+  assert.match(html, /:root:not\(\[data-theme\]\)/);
+  assert.match(html, /prefers-color-scheme: dark/);
+});
+
+test("newsletter page offers select and copy controls for the rendered article", async () => {
+  const response = await fetchPage("/2026/48/");
+  const html = await response.text();
+
+  assert.match(html, /class="newsletter-view"/);
+  assert.match(html, /data-newsletter-action="select">Select newsletter/);
+  assert.match(html, /data-newsletter-action="copy">Copy newsletter text/);
+  assert.match(html, /navigator\.clipboard\.writeText\(article\.innerText\)/);
+  assert.match(html, /The newsletter text\./);
+});

@@ -44,6 +44,8 @@ test("archive page offers issue picker and follows system theme by default", asy
   assert.match(html, /theme-toggle-sun/);
   assert.match(html, /theme-toggle-moon/);
   assert.match(html, /theme-toggle-thumb/);
+  assert.match(html, /\.theme-toggle-icon \{ position: absolute; z-index: 1;/);
+  assert.match(html, /\.theme-toggle-thumb \{ position: absolute; z-index: 0;/);
   assert.doesNotMatch(html, />Theme<\/button>/);
 });
 

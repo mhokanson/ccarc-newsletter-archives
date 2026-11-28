@@ -122,9 +122,9 @@ async function browsePage(env, pathname) {
         if (!response.ok) throw new Error('Issue unavailable');
         const documentHtml = await response.text();
         const parsed = new DOMParser().parseFromString(documentHtml, 'text/html');
-        const newsletter = parsed.querySelector('.newsletter');
-        if (!newsletter) throw new Error('Issue unavailable');
-        pane.replaceChildren(newsletter);
+        const newsletterView = parsed.querySelector('.newsletter-view');
+        if (!newsletterView) throw new Error('Issue unavailable');
+        pane.replaceChildren(newsletterView);
         history.replaceState(null, '', '/' + year + '/' + issue + '/');
       } catch (error) {
         pane.innerHTML = '<p>That newsletter could not be loaded.</p>';
@@ -165,11 +165,52 @@ async function newsletterPage(env, year, issue) {
   ${header()}
   <main>
     ${nav()}
-    <article class="newsletter">${renderMarkdown(markdown)}</article>
+    ${newsletterView(renderMarkdown(markdown))}
     ${nav()}
   </main>
+  ${newsletterActionsScript()}
 </body>
 </html>`);
+}
+
+function newsletterView(content) {
+  return `<section class="newsletter-view">
+    <div class="newsletter-actions" aria-label="Newsletter actions">
+      <button type="button" data-newsletter-action="select">Select newsletter</button>
+      <button type="button" data-newsletter-action="copy">Copy newsletter text</button>
+      <span class="newsletter-status" aria-live="polite"></span>
+    </div>
+    <article class="newsletter">${content}</article>
+  </section>`;
+}
+
+function newsletterActionsScript() {
+  return `<script>
+    document.addEventListener("click", async (event) => {
+      const button = event.target.closest("[data-newsletter-action]");
+      if (!button) return;
+      const view = button.closest(".newsletter-view");
+      const article = view.querySelector(".newsletter");
+      const status = view.querySelector(".newsletter-status");
+      const selection = window.getSelection();
+
+      if (button.dataset.newsletterAction === "select") {
+        const range = document.createRange();
+        range.selectNodeContents(article);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        status.textContent = "Newsletter selected. Press Ctrl+C or Command+C to copy.";
+        return;
+      }
+
+      try {
+        await navigator.clipboard.writeText(article.innerText);
+        status.textContent = "Newsletter text copied.";
+      } catch {
+        status.textContent = "Clipboard access failed. Select the newsletter and copy it manually.";
+      }
+    });
+  </script>`;
 }
 
 async function discoverYears(bucket) {
@@ -263,9 +304,12 @@ function head(title) {
     } catch (_) {}
   </script>
   <style>
-    :root { color-scheme: light dark; --background: #fff; --foreground: #111; --surface: #f3f4f6; --border: #718096; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    :root[data-theme="dark"] { --background: #111827; --foreground: #f3f4f6; --surface: #1f2937; --border: #9ca3af; }
-    :root[data-theme="light"] { --background: #fff; --foreground: #111; --surface: #f3f4f6; --border: #718096; }
+    :root { color-scheme: light; --background: #fff; --foreground: #111; --surface: #f3f4f6; --border: #718096; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    :root[data-theme="dark"] { color-scheme: dark; --background: #111827; --foreground: #f3f4f6; --surface: #1f2937; --border: #9ca3af; }
+    :root[data-theme="light"] { color-scheme: light; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme]) { color-scheme: dark; --background: #111827; --foreground: #f3f4f6; --surface: #1f2937; --border: #9ca3af; }
+    }
     body { margin: 0; background: var(--background); color: var(--foreground); }
     .site-header { border-bottom: 1px solid currentColor; }
     .header-inner { display: flex; align-items: center; justify-content: space-between; max-width: 800px; margin: 0 auto; padding: 8px 16px; }
@@ -288,6 +332,9 @@ function head(title) {
     select { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); }
     #issue-pane { min-height: 160px; padding-top: 8px; border-top: 1px solid var(--border); }
     .loading { color: var(--border); }
+    .newsletter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
+    .newsletter-actions button { min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--foreground); cursor: pointer; }
+    .newsletter-status { flex-basis: 100%; font-size: .875rem; }
     @media (min-width: 600px) {
       .archive-controls { grid-template-columns: 160px 1fr; }
     }
@@ -306,20 +353,26 @@ function header() {
   </header>
   <script>
     const toggle = document.querySelector(".theme-toggle");
+    function systemPrefersDark() {
+      return matchMedia("(prefers-color-scheme: dark)").matches;
+    }
     function themeLabel() {
       const dark = document.documentElement.dataset.theme === "dark" ||
-        (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+        (!document.documentElement.dataset.theme && systemPrefersDark());
       toggle.textContent = dark ? "Light" : "Dark";
       toggle.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
       toggle.setAttribute("aria-pressed", String(dark));
     }
     toggle.addEventListener("click", () => {
       const dark = document.documentElement.dataset.theme === "dark" ||
-        (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+        (!document.documentElement.dataset.theme && systemPrefersDark());
       const theme = dark ? "light" : "dark";
       document.documentElement.dataset.theme = theme;
       try { localStorage.setItem("ccarc-theme", theme); } catch (_) {}
       themeLabel();
+    });
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      if (!document.documentElement.dataset.theme) themeLabel();
     });
     themeLabel();
   </script>`;

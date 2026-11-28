@@ -110,7 +110,7 @@ async function browsePage(env, pathname, requestedWeek) {
       const heading = await readIssueHeading(env.BUCKET, selectedYear, issue);
       const dateRange = parseDateRange(heading);
       const label = dateRange
-        ? `Week ${issue} - ${dateRange}`
+        ? `Week ${issue} · ${dateRange}`
         : `Week ${issue}`;
       return { issue, label };
     }),
@@ -299,8 +299,27 @@ async function readIssueHeading(bucket, year, issue) {
 }
 
 function parseDateRange(heading) {
-  const match = heading.match(/#\d+\s*-\s*(.+)$/);
-  return match ? match[1].trim() : "";
+  const plainHeading = heading.replace(/<[^>]*>/g, "");
+  const match = plainHeading.match(/#\d+\s*-\s*(.+)$/);
+  if (!match) return "";
+
+  const dateRange = match[1].replace(/\s*--?>\s*$/, "").trim();
+  const dates = dateRange.match(
+    /^([A-Za-z]+) (\d{1,2}), (\d{4}) through ([A-Za-z]+) (\d{1,2}), (\d{4})$/,
+  );
+  if (!dates) return dateRange;
+
+  const [, startMonth, startDay, startYear, endMonth, endDay, endYear] = dates;
+  const abbreviatedStartMonth = abbreviateMonth(startMonth);
+  const abbreviatedEndMonth = abbreviateMonth(endMonth);
+  const start = `${abbreviatedStartMonth} ${startDay}`;
+  const end = `${startYear === endYear && startMonth === endMonth ? endDay : `${abbreviatedEndMonth} ${endDay}`}`;
+  const year = startYear === endYear ? "" : `, ${endYear}`;
+  return `${start}–${end}${year}`;
+}
+
+function abbreviateMonth(month) {
+  return month.slice(0, 3);
 }
 
 async function assetResponse(env, key) {

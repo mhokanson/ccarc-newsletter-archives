@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/index.js";
 
-const newsletter = `<h5>CLARK COUNTY AMATEUR RADIO CLUB 2026 WEEKLY UPDATE #48 - November 30, 2026 through December 6, 2026</h5>
+const newsletter = `<h5>CLARK COUNTY AMATEUR RADIO CLUB 2026 WEEKLY UPDATE #48 - November 30, 2026 through December 6, 2026 --></h5>
 
 The newsletter text.`;
 
@@ -17,7 +17,11 @@ function createBucket() {
         return new Response(newsletter);
       }
       if (key === "2026/47/newsletter.md") {
-        return new Response(newsletter.replace("#48", "#47"));
+        return new Response(
+          newsletter
+            .replace("#48", "#47")
+            .replace("November 30, 2026 through December 6", "November 23, 2026 through November 29"),
+        );
       }
       return null;
     },
@@ -59,6 +63,9 @@ test("year archive offers issue picker and follows system theme by default", asy
   assert.match(html, /archive-wip-note"\)\.hidden = false/);
   assert.doesNotMatch(html, /loadIssue\(document\.querySelector/);
   assert.match(html, /value="48">Week 48/);
+  assert.match(html, /value="48">Week 48 · Nov 30–Dec 6<\/option>/);
+  assert.match(html, /value="47">Week 47 · Nov 23–29<\/option>/);
+  assert.doesNotMatch(html, /Dec 6 --&gt;/);
   assert.match(html, /:root:not\(\[data-theme\]\)/);
   assert.match(html, /prefers-color-scheme: dark/);
   assert.match(html, /role="switch" aria-label="Dark theme" aria-checked="false"/);

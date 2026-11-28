@@ -132,7 +132,7 @@ async function browsePage(env, pathname, requestedWeek) {
 </head>
 <body>
   ${header()}
-  <main>
+  <main class="archive-browser">
     <h1>Browse newsletters</h1>
     ${workInProgressNote()}
     <div class="archive-controls">
@@ -163,11 +163,13 @@ async function browsePage(env, pathname, requestedWeek) {
         document.querySelector("#issue-pane").innerHTML =
           '<p class="loading">Choose a week to view a newsletter.</p>';
         document.querySelector("#archive-wip-note").hidden = false;
+        document.querySelector("#select-newsletter").hidden = true;
         history.replaceState(null, '', '/' + year + '/');
         return;
       }
       const pane = document.querySelector("#issue-pane");
       pane.innerHTML = '<p class="loading">Loading issue ' + issue + '...</p>';
+      document.querySelector("#select-newsletter").hidden = true;
       try {
         const response = await fetch('/' + year + '/' + issue + '/', { headers: { Accept: 'text/html' } });
         if (!response.ok) throw new Error('Issue unavailable');
@@ -177,14 +179,17 @@ async function browsePage(env, pathname, requestedWeek) {
         if (!newsletterView) throw new Error('Issue unavailable');
         pane.replaceChildren(newsletterView);
         document.querySelector("#archive-wip-note").hidden = true;
+        document.querySelector("#select-newsletter").hidden = false;
         history.replaceState(null, '', '/' + year + '/?week=' + encodeURIComponent(issue));
       } catch (error) {
         pane.innerHTML = '<p>That newsletter could not be loaded.</p>';
+        document.querySelector("#select-newsletter").hidden = true;
       }
     }
 
     ${selectedWeek ? `loadIssue(${JSON.stringify(selectedWeek)});` : ""}
   </script>
+  ${newsletterActionsScript()}
 </body>
 </html>`);
 }
@@ -231,46 +236,27 @@ async function newsletterPage(env, year, issue) {
 
 function newsletterView(content) {
   return `<section class="newsletter-view">
-    <div class="newsletter-actions" aria-label="Newsletter actions">
-      <button type="button" data-newsletter-action="select" aria-label="Select newsletter">
-        <span class="desktop-action-label">Select newsletter</span>
-        <span class="mobile-action-label" aria-hidden="true">Select</span>
-      </button>
-      <button type="button" data-newsletter-action="copy" aria-label="Copy newsletter text">
-        <span class="desktop-action-label">Copy newsletter text</span>
-        <span class="mobile-action-label" aria-hidden="true">Copy</span>
-      </button>
-      <span class="newsletter-status" aria-live="polite"></span>
-    </div>
     <article class="newsletter">${content}</article>
   </section>`;
 }
 
 function newsletterActionsScript() {
   return `<script>
-    document.addEventListener("click", async (event) => {
-      const button = event.target.closest("[data-newsletter-action]");
-      if (!button) return;
-      const view = button.closest(".newsletter-view");
-      const article = view.querySelector(".newsletter");
-      const status = view.querySelector(".newsletter-status");
+    const selectNewsletterButton = document.querySelector("#select-newsletter");
+    if (document.querySelector(".newsletter")) {
+      selectNewsletterButton.hidden = false;
+    }
+
+    selectNewsletterButton.addEventListener("click", () => {
+      const article = document.querySelector(".newsletter-view .newsletter");
+      if (!article) return;
       const selection = window.getSelection();
-
-      if (button.dataset.newsletterAction === "select") {
-        const range = document.createRange();
-        range.selectNodeContents(article);
-        selection.removeAllRanges();
-        selection.addRange(range);
-        status.textContent = "Newsletter selected. Press Ctrl+C or Command+C to copy.";
-        return;
-      }
-
-      try {
-        await navigator.clipboard.writeText(article.innerText);
-        status.textContent = "Newsletter text copied.";
-      } catch {
-        status.textContent = "Clipboard access failed. Select the newsletter and copy it manually.";
-      }
+      const range = document.createRange();
+      range.selectNodeContents(article);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.querySelector("#newsletter-status").textContent =
+        "Newsletter selected. Press Ctrl+C or Command+C to copy.";
     });
   </script>`;
 }
@@ -401,10 +387,16 @@ function head(title) {
     body { margin: 0; background: var(--background); color: var(--foreground); }
     .site-header { border-bottom: 1px solid currentColor; }
     .header-inner { display: flex; align-items: center; justify-content: space-between; max-width: 800px; margin: 0 auto; padding: 8px 16px; }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
     .site-header a { font-size: .875rem; text-decoration: none; color: inherit; }
     .browse-link { display: inline-block; padding: 10px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: inherit; text-decoration: none; }
     .theme-toggle { position: relative; display: block; flex: 0 0 auto; width: 68px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--foreground); cursor: pointer; }
     .theme-toggle:focus-visible { outline: 3px solid #3182ce; outline-offset: 3px; }
+    .select-newsletter { display: grid; width: 40px; height: 40px; place-items: center; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--foreground); cursor: pointer; }
+    .select-newsletter[hidden] { display: none; }
+    .select-newsletter:focus-visible { outline: 3px solid #3182ce; outline-offset: 3px; }
+    .select-newsletter svg { width: 20px; height: 20px; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
     .theme-toggle-icon { position: absolute; z-index: 1; top: 50%; display: grid; width: 18px; height: 18px; place-items: center; transform: translateY(-50%); }
     .theme-toggle-icon svg { width: 18px; height: 18px; }
     .theme-toggle-sun { left: 7px; }
@@ -429,24 +421,15 @@ function head(title) {
     select { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); }
     #issue-pane { min-height: 0; padding-top: 8px; border-top: 1px solid var(--border); }
     .loading { color: var(--border); }
-    .newsletter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
-    .newsletter-actions button { min-height: 44px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--foreground); cursor: pointer; }
-    .newsletter-status { flex-basis: 100%; font-size: .875rem; }
-    .newsletter-status:empty { display: none; }
-    .mobile-action-label { display: none; }
+    #newsletter-status { font-size: .875rem; }
     @media (min-width: 600px) {
       .archive-controls { grid-template-columns: 160px minmax(0, 1fr); gap: 12px; margin: 16px 0; }
       #issue-pane { min-height: 160px; padding-top: 8px; }
-      .newsletter-actions { gap: 8px; margin-bottom: 16px; }
     }
     @media (max-width: 599px) {
       .issue-list { display: none; }
       main { padding-top: 12px; }
-      main > h1 { margin-top: 8px; }
-      .desktop-action-label { display: none; }
-      .mobile-action-label { display: inline; }
-      .newsletter-actions { flex-wrap: nowrap; }
-      .newsletter-actions button { flex: 1 1 0; min-width: 0; }
+      .archive-browser > h1 { display: none; }
     }
   </style>`;
 }
@@ -455,6 +438,13 @@ function header() {
   return `<header class="site-header">
     <div class="header-inner">
       <a href="/">CCARC Newsletter Archives</a>
+      <div class="header-actions">
+      <button id="select-newsletter" class="select-newsletter" type="button" aria-label="Select all newsletter text" title="Select all newsletter text" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 4H5a1 1 0 0 0-1 1v3m12-4h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m12-4v3a1 1 0 0 1-1 1h-3"></path>
+          <path d="M8 8h8v8H8z"></path>
+        </svg>
+      </button>
       <button class="theme-toggle" type="button" role="switch" aria-label="Dark theme" aria-checked="false">
         <span class="theme-toggle-icon theme-toggle-sun" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -469,7 +459,9 @@ function header() {
         </span>
         <span class="theme-toggle-thumb" aria-hidden="true"></span>
       </button>
+      </div>
     </div>
+    <span id="newsletter-status" class="visually-hidden" role="status" aria-live="polite"></span>
   </header>
   <script>
     const toggle = document.querySelector(".theme-toggle");

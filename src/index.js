@@ -106,7 +106,7 @@ async function browsePage(env, pathname, requestedWeek) {
 
   const issueSet = new Set(issues);
   const weekOptions = await Promise.all(
-    Array.from({ length: 56 }, (_, index) => String(index + 1)).map(
+    Array.from({ length: 56 }, (_, index) => String(56 - index)).map(
       async (week) => {
         const heading = issueSet.has(week)
           ? await readIssueHeading(env.BUCKET, selectedYear, week)

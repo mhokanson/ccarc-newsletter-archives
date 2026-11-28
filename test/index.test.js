@@ -32,16 +32,19 @@ async function fetchPage(path) {
   );
 }
 
-test("landing page explains the archive is a work in progress without loading an issue", async () => {
+test("landing page shows the work-in-progress note and placeholder year/week pickers", async () => {
   const response = await fetchPage("/");
   const html = await response.text();
 
   assert.match(html, /CCARC Newsletter Archives/);
   assert.match(html, /work in progress/i);
   assert.match(html, /back issues loaded in my spare time/i);
-  assert.match(html, /href="\/2026\/">Browse available newsletters/);
-  assert.doesNotMatch(html, /id="issue-pane"/);
+  assert.match(html, /<option value="" selected>--Year--<\/option>/);
+  assert.match(html, /<option value="" selected>--Week--<\/option>/);
+  assert.match(html, /<select id="week" disabled>/);
+  assert.match(html, /Choose a year, then a week to view a newsletter/);
   assert.doesNotMatch(html, /class="newsletter"/);
+  assert.doesNotMatch(html, /loadIssue\(/);
 });
 
 test("year archive offers issue picker and follows system theme by default", async () => {
@@ -49,7 +52,13 @@ test("year archive offers issue picker and follows system theme by default", asy
   const html = await response.text();
 
   assert.match(html, /id="year"/);
-  assert.match(html, /id="issue"/);
+  assert.match(html, /<option value="" selected>--Week--<\/option>/);
+  assert.match(html, /Choose a week to view a newsletter/);
+  assert.match(html, /id="archive-wip-note"/);
+  assert.match(html, /archive-wip-note"\)\.hidden = true/);
+  assert.match(html, /archive-wip-note"\)\.hidden = false/);
+  assert.doesNotMatch(html, /loadIssue\(document\.querySelector/);
+  assert.match(html, /value="48">Week 48/);
   assert.match(html, /:root:not\(\[data-theme\]\)/);
   assert.match(html, /prefers-color-scheme: dark/);
   assert.match(html, /role="switch" aria-label="Dark theme" aria-checked="false"/);
@@ -59,6 +68,14 @@ test("year archive offers issue picker and follows system theme by default", asy
   assert.match(html, /\.theme-toggle-icon \{ position: absolute; z-index: 1;/);
   assert.match(html, /\.theme-toggle-thumb \{ position: absolute; z-index: 0;/);
   assert.doesNotMatch(html, />Theme<\/button>/);
+});
+
+test("year archive only preselects and loads a week when explicitly requested", async () => {
+  const response = await fetchPage("/2026/?week=48");
+  const html = await response.text();
+
+  assert.match(html, /<option value="48" selected>Week 48/);
+  assert.match(html, /loadIssue\("48"\)/);
 });
 
 test("newsletter page offers select and copy controls for the rendered article", async () => {

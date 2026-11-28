@@ -20,7 +20,7 @@ export default {
       return cacheResponse(
         ctx,
         request,
-        await browsePage(env, pathname),
+        await browsePage(env, pathname, url.searchParams.get("week")),
       );
     }
 
@@ -44,7 +44,9 @@ export default {
 
 async function landingPage(env) {
   const years = await discoverYears(env.BUCKET);
-  const latestYear = years[0] || String(new Date().getUTCFullYear());
+  const yearOptions = years
+    .map((year) => `<option value="${year}">${year}</option>`)
+    .join("");
 
   return htmlResponse(`<!doctype html>
 <html lang="en">
@@ -56,14 +58,31 @@ async function landingPage(env) {
   ${header()}
   <main>
     <h1>CCARC Newsletter Archives</h1>
-    <p>This archive is a work in progress. I'm working on getting back issues loaded in my spare time, so the collection will grow as I can add them.</p>
-    <p><a class="browse-link" href="/${escapeHtml(latestYear)}/">Browse available newsletters</a></p>
+    ${workInProgressNote()}
+    <div class="archive-controls">
+      <div>
+        <label for="year">Year</label>
+        <select id="year" onchange="if (this.value) location.href='/'+this.value+'/'">
+          <option value="" selected>--Year--</option>
+          ${yearOptions}
+        </select>
+      </div>
+      <div>
+        <label for="week">Week</label>
+        <select id="week" disabled>
+          <option value="" selected>--Week--</option>
+        </select>
+      </div>
+    </div>
+    <section id="issue-pane" aria-live="polite" aria-label="Selected newsletter">
+      <p class="loading">Choose a year, then a week to view a newsletter.</p>
+    </section>
   </main>
 </body>
 </html>`);
 }
 
-async function browsePage(env, pathname) {
+async function browsePage(env, pathname, requestedWeek) {
   const years = await discoverYears(env.BUCKET);
   const currentYear = String(new Date().getUTCFullYear());
   const yearMatch = pathname.match(/^\/(\d{4})\/?$/);
@@ -76,6 +95,7 @@ async function browsePage(env, pathname) {
         : years[0] || currentYear;
 
   const issues = await discoverIssues(env.BUCKET, selectedYear);
+  const selectedWeek = issues.includes(requestedWeek) ? requestedWeek : "";
 
   const yearOptions = years
     .sort((a, b) => Number(b) - Number(a))
@@ -85,25 +105,14 @@ async function browsePage(env, pathname) {
     )
     .join("");
 
-  const issueLinks = await Promise.all(
+  const issueLabels = await Promise.all(
     issues.map(async (issue) => {
       const heading = await readIssueHeading(env.BUCKET, selectedYear, issue);
       const dateRange = parseDateRange(heading);
       const label = dateRange
-        ? `Issue ${issue} - ${dateRange}`
-        : `Issue ${issue}`;
-      return `<li><a href="/${selectedYear}/${issue}/">${escapeHtml(label)}</a></li>`;
-    }),
-  );
-
-  const issueOptions = await Promise.all(
-    issues.map(async (issue) => {
-      const heading = await readIssueHeading(env.BUCKET, selectedYear, issue);
-      const dateRange = parseDateRange(heading);
-      const label = dateRange
-        ? `Issue ${issue} - ${dateRange}`
-        : `Issue ${issue}`;
-      return `<option value="${escapeHtml(issue)}">${escapeHtml(label)}</option>`;
+        ? `Week ${issue} - ${dateRange}`
+        : `Week ${issue}`;
+      return { issue, label };
     }),
   );
 
@@ -117,6 +126,7 @@ async function browsePage(env, pathname) {
   ${header()}
   <main>
     <h1>Browse newsletters</h1>
+    ${workInProgressNote()}
     <div class="archive-controls">
       <div>
         <label for="year">Year</label>
@@ -125,21 +135,29 @@ async function browsePage(env, pathname) {
         </select>
       </div>
       ${issues.length ? `<div>
-        <label for="issue">Issue</label>
-        <select id="issue" aria-label="Choose newsletter issue" onchange="loadIssue(this.value)">
-          ${issueOptions.join("")}
+        <label for="week">Week</label>
+        <select id="week" aria-label="Choose newsletter week" onchange="loadIssue(this.value)">
+          <option value="" selected>--Week--</option>
+          ${issueLabels.map(({ issue, label }) => `<option value="${escapeHtml(issue)}"${issue === selectedWeek ? " selected" : ""}>${escapeHtml(label)}</option>`).join("")}
         </select>
       </div>` : ""}
     </div>
-    ${issueLinks.length ? `<ol class="issue-list">${issueLinks.join("")}</ol>` : `<p>No issues found for ${escapeHtml(selectedYear)}.</p>`}
-    ${issues.length ? `<section id="issue-pane" aria-live="polite" aria-label="Selected newsletter">
-      <p class="loading">Loading issue ${escapeHtml(issues[0])}...</p>
-    </section>` : ""}
+    ${issues.length ? "" : `<p>No issues found for ${escapeHtml(selectedYear)}.</p>`}
+    <section id="issue-pane" aria-live="polite" aria-label="Selected newsletter">
+      <p class="loading">${selectedWeek ? `Loading week ${escapeHtml(selectedWeek)}...` : "Choose a week to view a newsletter."}</p>
+    </section>
   </main>
   ${issues.length ? `<script>
     const year = ${JSON.stringify(selectedYear)};
 
     async function loadIssue(issue) {
+      if (!issue) {
+        document.querySelector("#issue-pane").innerHTML =
+          '<p class="loading">Choose a week to view a newsletter.</p>';
+        document.querySelector("#archive-wip-note").hidden = false;
+        history.replaceState(null, '', '/' + year + '/');
+        return;
+      }
       const pane = document.querySelector("#issue-pane");
       pane.innerHTML = '<p class="loading">Loading issue ' + issue + '...</p>';
       try {
@@ -150,16 +168,21 @@ async function browsePage(env, pathname) {
         const newsletterView = parsed.querySelector('.newsletter-view');
         if (!newsletterView) throw new Error('Issue unavailable');
         pane.replaceChildren(newsletterView);
-        history.replaceState(null, '', '/' + year + '/' + issue + '/');
+        document.querySelector("#archive-wip-note").hidden = true;
+        history.replaceState(null, '', '/' + year + '/?week=' + encodeURIComponent(issue));
       } catch (error) {
         pane.innerHTML = '<p>That newsletter could not be loaded.</p>';
       }
     }
 
-    loadIssue(document.querySelector("#issue").value);
+    ${selectedWeek ? `loadIssue(${JSON.stringify(selectedWeek)});` : ""}
   </script>` : ""}
 </body>
 </html>`);
+}
+
+function workInProgressNote() {
+  return '<p id="archive-wip-note">This archive is a work in progress. I\'m working on getting back issues loaded in my spare time, so the collection will grow as I can add them.</p>';
 }
 
 async function newsletterPage(env, year, issue) {

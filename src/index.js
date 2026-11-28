@@ -71,6 +71,17 @@ async function browsePage(env, pathname) {
     }),
   );
 
+  const issueOptions = await Promise.all(
+    issues.map(async (issue) => {
+      const heading = await readIssueHeading(env.BUCKET, selectedYear, issue);
+      const dateRange = parseDateRange(heading);
+      const label = dateRange
+        ? `Issue ${issue} - ${dateRange}`
+        : `Issue ${issue}`;
+      return `<option value="${escapeHtml(issue)}">${escapeHtml(label)}</option>`;
+    }),
+  );
+
   return htmlResponse(`<!doctype html>
 <html lang="en">
 <head>
@@ -81,12 +92,47 @@ async function browsePage(env, pathname) {
   ${header()}
   <main>
     <h1>Browse the archives</h1>
-    <label for="year">Year</label>
-    <select id="year" onchange="location.href='/'+this.value+'/'">
-      ${yearOptions || `<option value="${selectedYear}" selected>${selectedYear}</option>`}
-    </select>
+    <div class="archive-controls">
+      <div>
+        <label for="year">Year</label>
+        <select id="year" onchange="location.href='/'+this.value+'/'">
+          ${yearOptions || `<option value="${selectedYear}" selected>${selectedYear}</option>`}
+        </select>
+      </div>
+      ${issues.length ? `<div>
+        <label for="issue">Issue</label>
+        <select id="issue" aria-label="Choose newsletter issue" onchange="loadIssue(this.value)">
+          ${issueOptions.join("")}
+        </select>
+      </div>` : ""}
+    </div>
     ${issueLinks.length ? `<ol class="issue-list">${issueLinks.join("")}</ol>` : `<p>No issues found for ${escapeHtml(selectedYear)}.</p>`}
+    ${issues.length ? `<section id="issue-pane" aria-live="polite" aria-label="Selected newsletter">
+      <p class="loading">Loading issue ${escapeHtml(issues[0])}...</p>
+    </section>` : ""}
   </main>
+  ${issues.length ? `<script>
+    const year = ${JSON.stringify(selectedYear)};
+
+    async function loadIssue(issue) {
+      const pane = document.querySelector("#issue-pane");
+      pane.innerHTML = '<p class="loading">Loading issue ' + issue + '...</p>';
+      try {
+        const response = await fetch('/' + year + '/' + issue + '/', { headers: { Accept: 'text/html' } });
+        if (!response.ok) throw new Error('Issue unavailable');
+        const documentHtml = await response.text();
+        const parsed = new DOMParser().parseFromString(documentHtml, 'text/html');
+        const newsletter = parsed.querySelector('.newsletter');
+        if (!newsletter) throw new Error('Issue unavailable');
+        pane.replaceChildren(newsletter);
+        history.replaceState(null, '', '/' + year + '/' + issue + '/');
+      } catch (error) {
+        pane.innerHTML = '<p>That newsletter could not be loaded.</p>';
+      }
+    }
+
+    loadIssue(document.querySelector("#issue").value);
+  </script>` : ""}
 </body>
 </html>`);
 }
@@ -208,16 +254,28 @@ function head(title) {
   return `<meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
+  <script>
+    try {
+      const savedTheme = localStorage.getItem("ccarc-theme");
+      if (savedTheme === "light" || savedTheme === "dark") {
+        document.documentElement.dataset.theme = savedTheme;
+      }
+    } catch (_) {}
+  </script>
   <style>
-    :root { color-scheme: light dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    body { margin: 0; background: Canvas; color: CanvasText; }
+    :root { color-scheme: light dark; --background: #fff; --foreground: #111; --surface: #f3f4f6; --border: #718096; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    :root[data-theme="dark"] { --background: #111827; --foreground: #f3f4f6; --surface: #1f2937; --border: #9ca3af; }
+    :root[data-theme="light"] { --background: #fff; --foreground: #111; --surface: #f3f4f6; --border: #718096; }
+    body { margin: 0; background: var(--background); color: var(--foreground); }
     .site-header { border-bottom: 1px solid currentColor; }
-    .site-header a { display: block; max-width: 800px; margin: 0 auto; padding: 12px 16px; font-size: .875rem; text-decoration: none; color: inherit; }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; max-width: 800px; margin: 0 auto; padding: 8px 16px; }
+    .site-header a { font-size: .875rem; text-decoration: none; color: inherit; }
+    .theme-toggle { border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--foreground); padding: 6px 10px; cursor: pointer; }
     main { box-sizing: border-box; max-width: 800px; margin: 0 auto; padding: 24px 16px 48px; }
     h1, h5 { line-height: 1.35; }
     h5 { color: #315b87; }
     article.newsletter { line-height: 1.6; }
-    article.newsletter div[markdown="1"] { border-left: 4px solid #718096; padding: 10px 12px; background: color-mix(in srgb, Canvas 94%, CanvasText 6%); }
+    article.newsletter div[markdown="1"] { border-left: 4px solid var(--border); padding: 10px 12px; background: var(--surface); }
     article.newsletter div[markdown="1"] > :first-child { margin-top: 0; }
     article.newsletter div[markdown="1"] > :last-child { margin-bottom: 0; }
     article.newsletter img, main img { max-width: 100%; height: auto; }
@@ -225,12 +283,46 @@ function head(title) {
     .issue-nav { display: flex; justify-content: space-between; gap: 16px; margin: 12px 0 24px; }
     .issue-nav a { color: inherit; }
     .issue-list { padding-left: 24px; line-height: 2; }
-    select { margin: 8px 0 16px; }
+    .archive-controls { display: grid; gap: 12px; margin: 16px 0; }
+    .archive-controls div { display: grid; gap: 6px; }
+    select { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); }
+    #issue-pane { min-height: 160px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .loading { color: var(--border); }
+    @media (min-width: 600px) {
+      .archive-controls { grid-template-columns: 160px 1fr; }
+    }
+    @media (max-width: 599px) {
+      .issue-list { display: none; }
+    }
   </style>`;
 }
 
 function header() {
-  return '<header class="site-header"><a href="/">Clark County Amateur Radio Club</a></header>';
+  return `<header class="site-header">
+    <div class="header-inner">
+      <a href="/">Clark County Amateur Radio Club</a>
+      <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false">Theme</button>
+    </div>
+  </header>
+  <script>
+    const toggle = document.querySelector(".theme-toggle");
+    function themeLabel() {
+      const dark = document.documentElement.dataset.theme === "dark" ||
+        (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+      toggle.textContent = dark ? "Light" : "Dark";
+      toggle.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+      toggle.setAttribute("aria-pressed", String(dark));
+    }
+    toggle.addEventListener("click", () => {
+      const dark = document.documentElement.dataset.theme === "dark" ||
+        (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+      const theme = dark ? "light" : "dark";
+      document.documentElement.dataset.theme = theme;
+      try { localStorage.setItem("ccarc-theme", theme); } catch (_) {}
+      themeLabel();
+    });
+    themeLabel();
+  </script>`;
 }
 
 function htmlResponse(body) {

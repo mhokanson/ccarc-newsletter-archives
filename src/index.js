@@ -117,12 +117,7 @@ async function browsePage(env, pathname, requestedWeek) {
       },
     ),
   );
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-  const visibleWeekOptions = weekOptions.filter(
-    ({ week }) => getWeekStartDate(selectedYear, week) <= today,
-  );
-  const availableWeeks = visibleWeekOptions.filter((option) => option.available);
+  const availableWeeks = weekOptions.filter((option) => option.available);
   const selectedWeek = availableWeeks.some(
     (option) => option.week === requestedWeek,
   )
@@ -151,7 +146,7 @@ async function browsePage(env, pathname, requestedWeek) {
         <label for="week">Week</label>
         <select id="week" aria-label="Choose newsletter week" onchange="loadIssue(this.value)">
           <option value="" selected>--Week--</option>
-          ${visibleWeekOptions.map(({ week, label, available }) => `<option value="${week}"${available ? "" : " disabled"}${week === selectedWeek ? " selected" : ""}>${escapeHtml(label)}</option>`).join("")}
+          ${availableWeeks.map(({ week, label }) => `<option value="${week}"${week === selectedWeek ? " selected" : ""}>${escapeHtml(label)}</option>`).join("")}
         </select>
       </div>
     </div>

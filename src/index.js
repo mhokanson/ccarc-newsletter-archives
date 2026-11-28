@@ -232,8 +232,14 @@ async function newsletterPage(env, year, issue) {
 function newsletterView(content) {
   return `<section class="newsletter-view">
     <div class="newsletter-actions" aria-label="Newsletter actions">
-      <button type="button" data-newsletter-action="select">Select newsletter</button>
-      <button type="button" data-newsletter-action="copy">Copy newsletter text</button>
+      <button type="button" data-newsletter-action="select" aria-label="Select newsletter">
+        <span class="desktop-action-label">Select newsletter</span>
+        <span class="mobile-action-label" aria-hidden="true">Select</span>
+      </button>
+      <button type="button" data-newsletter-action="copy" aria-label="Copy newsletter text">
+        <span class="desktop-action-label">Copy newsletter text</span>
+        <span class="mobile-action-label" aria-hidden="true">Copy</span>
+      </button>
       <span class="newsletter-status" aria-live="polite"></span>
     </div>
     <article class="newsletter">${content}</article>
@@ -418,19 +424,29 @@ function head(title) {
     .issue-nav { display: flex; justify-content: space-between; gap: 16px; margin: 12px 0 24px; }
     .issue-nav a { color: inherit; }
     .issue-list { padding-left: 24px; line-height: 2; }
-    .archive-controls { display: grid; gap: 12px; margin: 16px 0; }
+    .archive-controls { display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr); gap: 8px; margin: 10px 0; }
     .archive-controls div { display: grid; gap: 6px; }
     select { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--background); color: var(--foreground); }
-    #issue-pane { min-height: 160px; padding-top: 8px; border-top: 1px solid var(--border); }
+    #issue-pane { min-height: 0; padding-top: 8px; border-top: 1px solid var(--border); }
     .loading { color: var(--border); }
-    .newsletter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
-    .newsletter-actions button { min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--foreground); cursor: pointer; }
+    .newsletter-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+    .newsletter-actions button { min-height: 44px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--foreground); cursor: pointer; }
     .newsletter-status { flex-basis: 100%; font-size: .875rem; }
+    .newsletter-status:empty { display: none; }
+    .mobile-action-label { display: none; }
     @media (min-width: 600px) {
-      .archive-controls { grid-template-columns: 160px 1fr; }
+      .archive-controls { grid-template-columns: 160px minmax(0, 1fr); gap: 12px; margin: 16px 0; }
+      #issue-pane { min-height: 160px; padding-top: 8px; }
+      .newsletter-actions { gap: 8px; margin-bottom: 16px; }
     }
     @media (max-width: 599px) {
       .issue-list { display: none; }
+      main { padding-top: 12px; }
+      main > h1 { margin-top: 8px; }
+      .desktop-action-label { display: none; }
+      .mobile-action-label { display: inline; }
+      .newsletter-actions { flex-wrap: nowrap; }
+      .newsletter-actions button { flex: 1 1 0; min-width: 0; }
     }
   </style>`;
 }

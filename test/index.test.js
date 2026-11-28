@@ -77,6 +77,9 @@ test("year archive lists available issues in descending order with dates", async
   assert.match(html, /theme-toggle-thumb/);
   assert.match(html, /\.theme-toggle-icon \{ position: absolute; z-index: 1;/);
   assert.match(html, /\.theme-toggle-thumb \{ position: absolute; z-index: 0;/);
+  assert.match(html, /grid-template-columns: minmax\(0, \.7fr\) minmax\(0, 1\.3fr\)/);
+  assert.match(html, /\.newsletter-status:empty \{ display: none; \}/);
+  assert.match(html, /\.newsletter-actions button \{ flex: 1 1 0; min-width: 0; \}/);
   assert.doesNotMatch(html, />Theme<\/button>/);
 });
 
@@ -130,8 +133,10 @@ test("newsletter page offers select and copy controls for the rendered article",
   const html = await response.text();
 
   assert.match(html, /class="newsletter-view"/);
-  assert.match(html, /data-newsletter-action="select">Select newsletter/);
-  assert.match(html, /data-newsletter-action="copy">Copy newsletter text/);
+  assert.match(html, /data-newsletter-action="select" aria-label="Select newsletter"/);
+  assert.match(html, /class="mobile-action-label" aria-hidden="true">Select/);
+  assert.match(html, /data-newsletter-action="copy" aria-label="Copy newsletter text"/);
+  assert.match(html, /class="mobile-action-label" aria-hidden="true">Copy/);
   assert.match(html, /navigator\.clipboard\.writeText\(article\.innerText\)/);
   assert.match(html, /The newsletter text\./);
 });

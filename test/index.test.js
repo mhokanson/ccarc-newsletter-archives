@@ -66,6 +66,11 @@ test("year archive offers issue picker and follows system theme by default", asy
   assert.match(html, /value="47">Week 47 · Nov 23–29<\/option>/);
   assert.doesNotMatch(html, /Dec 6 --&gt;/);
   assert.equal([...html.matchAll(/<option value="\d+"(?: disabled)?[^>]*>Week \d+/g)].length, 56);
+  const weekNumbers = [...html.matchAll(/<option value="(\d+)"(?: disabled)?[^>]*>Week \d+/g)]
+    .map(([, week]) => Number(week));
+  assert.equal(weekNumbers[0], 56);
+  assert.equal(weekNumbers.at(-1), 1);
+  assert.ok(weekNumbers.every((week, index) => index === 0 || week < weekNumbers[index - 1]));
   assert.match(html, /<option value="1" disabled>Week 1 · Jan 5–11<\/option>/);
   assert.match(html, /<option value="46" disabled>Week 46 · Nov 16–22<\/option>/);
   assert.match(html, /<option value="47">Week 47 · Nov 23–29<\/option>/);

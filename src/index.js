@@ -112,10 +112,7 @@ async function browsePage(env, pathname, requestedWeek) {
           ? await readIssueHeading(env.BUCKET, selectedYear, week)
           : null;
         const available = heading !== null;
-        const dateRange = available ? parseDateRange(heading) : "";
-        const label = dateRange
-          ? `Week ${week} · ${dateRange}`
-          : `Week ${week}`;
+        const label = `Week ${week} · ${formatWeekDateRange(selectedYear, week)}`;
         return { week, label, available };
       },
     ),
@@ -309,28 +306,31 @@ async function readIssueHeading(bucket, year, issue) {
   return text.split(/\r?\n/)[0];
 }
 
-function parseDateRange(heading) {
-  const plainHeading = heading.replace(/<[^>]*>/g, "");
-  const match = plainHeading.match(/#\d+\s*-\s*(.+)$/);
-  if (!match) return "";
+function formatWeekDateRange(year, week) {
+  const start = new Date(Date.UTC(Number(year), 0, 1));
+  const daysUntilMonday = (8 - start.getUTCDay()) % 7;
+  start.setUTCDate(start.getUTCDate() + daysUntilMonday + (Number(week) - 1) * 7);
 
-  const dateRange = match[1].replace(/\s*--?>\s*$/, "").trim();
-  const dates = dateRange.match(
-    /^([A-Za-z]+) (\d{1,2}), (\d{4}) through ([A-Za-z]+) (\d{1,2}), (\d{4})$/,
-  );
-  if (!dates) return dateRange;
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + 6);
 
-  const [, startMonth, startDay, startYear, endMonth, endDay, endYear] = dates;
-  const abbreviatedStartMonth = abbreviateMonth(startMonth);
-  const abbreviatedEndMonth = abbreviateMonth(endMonth);
-  const start = `${abbreviatedStartMonth} ${startDay}`;
-  const end = `${startYear === endYear && startMonth === endMonth ? endDay : `${abbreviatedEndMonth} ${endDay}`}`;
-  const year = startYear === endYear ? "" : `, ${endYear}`;
-  return `${start}–${end}${year}`;
+  const startDate = formatMonthDay(start);
+  const endDate = formatMonthDay(end);
+  if (start.getUTCFullYear() !== end.getUTCFullYear()) {
+    return `${startDate}, ${start.getUTCFullYear()}–${endDate}, ${end.getUTCFullYear()}`;
+  }
+  if (start.getUTCMonth() === end.getUTCMonth()) {
+    return `${startDate}–${end.getUTCDate()}`;
+  }
+  return `${startDate}–${endDate}`;
 }
 
-function abbreviateMonth(month) {
-  return month.slice(0, 3);
+function formatMonthDay(date) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(date);
 }
 
 async function assetResponse(env, key) {

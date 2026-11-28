@@ -95,7 +95,6 @@ async function browsePage(env, pathname, requestedWeek) {
         : years[0] || currentYear;
 
   const issues = await discoverIssues(env.BUCKET, selectedYear);
-  const selectedWeek = issues.includes(requestedWeek) ? requestedWeek : "";
 
   const yearOptions = years
     .sort((a, b) => Number(b) - Number(a))
@@ -105,16 +104,28 @@ async function browsePage(env, pathname, requestedWeek) {
     )
     .join("");
 
-  const issueLabels = await Promise.all(
-    issues.map(async (issue) => {
-      const heading = await readIssueHeading(env.BUCKET, selectedYear, issue);
-      const dateRange = parseDateRange(heading);
-      const label = dateRange
-        ? `Week ${issue} · ${dateRange}`
-        : `Week ${issue}`;
-      return { issue, label };
-    }),
+  const issueSet = new Set(issues);
+  const weekOptions = await Promise.all(
+    Array.from({ length: 56 }, (_, index) => String(index + 1)).map(
+      async (week) => {
+        const heading = issueSet.has(week)
+          ? await readIssueHeading(env.BUCKET, selectedYear, week)
+          : null;
+        const available = heading !== null;
+        const dateRange = available ? parseDateRange(heading) : "";
+        const label = dateRange
+          ? `Week ${week} · ${dateRange}`
+          : `Week ${week}`;
+        return { week, label, available };
+      },
+    ),
   );
+  const availableWeeks = weekOptions.filter((option) => option.available);
+  const selectedWeek = availableWeeks.some(
+    (option) => option.week === requestedWeek,
+  )
+    ? requestedWeek
+    : "";
 
   return htmlResponse(`<!doctype html>
 <html lang="en">
@@ -134,20 +145,20 @@ async function browsePage(env, pathname, requestedWeek) {
           ${yearOptions || `<option value="${selectedYear}" selected>${selectedYear}</option>`}
         </select>
       </div>
-      ${issues.length ? `<div>
+      <div>
         <label for="week">Week</label>
         <select id="week" aria-label="Choose newsletter week" onchange="loadIssue(this.value)">
           <option value="" selected>--Week--</option>
-          ${issueLabels.map(({ issue, label }) => `<option value="${escapeHtml(issue)}"${issue === selectedWeek ? " selected" : ""}>${escapeHtml(label)}</option>`).join("")}
+          ${weekOptions.map(({ week, label, available }) => `<option value="${week}"${available ? "" : " disabled"}${week === selectedWeek ? " selected" : ""}>${escapeHtml(label)}</option>`).join("")}
         </select>
-      </div>` : ""}
+      </div>
     </div>
-    ${issues.length ? "" : `<p>No issues found for ${escapeHtml(selectedYear)}.</p>`}
+    ${availableWeeks.length ? "" : `<p>No issues found for ${escapeHtml(selectedYear)}.</p>`}
     <section id="issue-pane" aria-live="polite" aria-label="Selected newsletter">
       <p class="loading">${selectedWeek ? `Loading week ${escapeHtml(selectedWeek)}...` : "Choose a week to view a newsletter."}</p>
     </section>
   </main>
-  ${issues.length ? `<script>
+  <script>
     const year = ${JSON.stringify(selectedYear)};
 
     async function loadIssue(issue) {
@@ -176,7 +187,7 @@ async function browsePage(env, pathname, requestedWeek) {
     }
 
     ${selectedWeek ? `loadIssue(${JSON.stringify(selectedWeek)});` : ""}
-  </script>` : ""}
+  </script>
 </body>
 </html>`);
 }
@@ -293,7 +304,7 @@ async function readIssueHeading(bucket, year, issue) {
   const object = await bucket.get(`${year}/${issue}/newsletter.md`, {
     range: { offset: 0, length: 4096 },
   });
-  if (!object) return "";
+  if (!object) return null;
   const text = await object.text();
   return text.split(/\r?\n/)[0];
 }

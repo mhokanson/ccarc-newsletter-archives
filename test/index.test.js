@@ -10,7 +10,7 @@ function createBucket() {
   return {
     async list({ prefix = "" } = {}) {
       if (!prefix) return { delimitedPrefixes: ["2026/"] };
-      return { delimitedPrefixes: ["2026/48/", "2026/47/"] };
+      return { delimitedPrefixes: ["2026/48/", "2026/47/", "2026/46/"] };
     },
     async get(key) {
       if (key === "2026/48/newsletter.md") {
@@ -66,6 +66,11 @@ test("year archive offers issue picker and follows system theme by default", asy
   assert.match(html, /value="48">Week 48 · Nov 30–Dec 6<\/option>/);
   assert.match(html, /value="47">Week 47 · Nov 23–29<\/option>/);
   assert.doesNotMatch(html, /Dec 6 --&gt;/);
+  assert.equal([...html.matchAll(/<option value="\d+"(?: disabled)?[^>]*>Week \d+/g)].length, 56);
+  assert.match(html, /<option value="1" disabled>Week 1<\/option>/);
+  assert.match(html, /<option value="46" disabled>Week 46<\/option>/);
+  assert.match(html, /<option value="47">Week 47/);
+  assert.match(html, /<option value="48">Week 48/);
   assert.match(html, /:root:not\(\[data-theme\]\)/);
   assert.match(html, /prefers-color-scheme: dark/);
   assert.match(html, /role="switch" aria-label="Dark theme" aria-checked="false"/);
@@ -83,6 +88,14 @@ test("year archive only preselects and loads a week when explicitly requested", 
 
   assert.match(html, /<option value="48" selected>Week 48/);
   assert.match(html, /loadIssue\("48"\)/);
+});
+
+test("year archive does not select a week folder without a newsletter target", async () => {
+  const response = await fetchPage("/2026/?week=46");
+  const html = await response.text();
+
+  assert.match(html, /<option value="46" disabled>Week 46<\/option>/);
+  assert.doesNotMatch(html, /loadIssue\("46"\)/);
 });
 
 test("newsletter page offers select and copy controls for the rendered article", async () => {

@@ -314,7 +314,15 @@ function head(title) {
     .site-header { border-bottom: 1px solid currentColor; }
     .header-inner { display: flex; align-items: center; justify-content: space-between; max-width: 800px; margin: 0 auto; padding: 8px 16px; }
     .site-header a { font-size: .875rem; text-decoration: none; color: inherit; }
-    .theme-toggle { border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--foreground); padding: 6px 10px; cursor: pointer; }
+    .theme-toggle { position: relative; display: block; flex: 0 0 auto; width: 68px; height: 40px; padding: 0; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--foreground); cursor: pointer; }
+    .theme-toggle:focus-visible { outline: 3px solid #3182ce; outline-offset: 3px; }
+    .theme-toggle-icon { position: absolute; top: 50%; display: grid; width: 18px; height: 18px; place-items: center; transform: translateY(-50%); }
+    .theme-toggle-icon svg { width: 18px; height: 18px; }
+    .theme-toggle-sun { left: 7px; }
+    .theme-toggle-moon { right: 7px; }
+    .theme-toggle-thumb { position: absolute; top: 4px; left: 4px; width: 30px; height: 30px; border-radius: 50%; background: var(--background); box-shadow: 0 1px 4px #0005; transition: transform 180ms ease; }
+    .theme-toggle[aria-checked="true"] .theme-toggle-thumb { transform: translateX(28px); }
+    @media (prefers-reduced-motion: reduce) { .theme-toggle-thumb { transition: none; } }
     main { box-sizing: border-box; max-width: 800px; margin: 0 auto; padding: 24px 16px 48px; }
     h1, h5 { line-height: 1.35; }
     h5 { color: #315b87; }
@@ -348,7 +356,20 @@ function header() {
   return `<header class="site-header">
     <div class="header-inner">
       <a href="/">Clark County Amateur Radio Club</a>
-      <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false">Theme</button>
+      <button class="theme-toggle" type="button" role="switch" aria-label="Dark theme" aria-checked="false">
+        <span class="theme-toggle-icon theme-toggle-sun" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>
+          </svg>
+        </span>
+        <span class="theme-toggle-icon theme-toggle-moon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"></path>
+          </svg>
+        </span>
+        <span class="theme-toggle-thumb" aria-hidden="true"></span>
+      </button>
     </div>
   </header>
   <script>
@@ -356,12 +377,10 @@ function header() {
     function systemPrefersDark() {
       return matchMedia("(prefers-color-scheme: dark)").matches;
     }
-    function themeLabel() {
+    function syncThemeToggle() {
       const dark = document.documentElement.dataset.theme === "dark" ||
         (!document.documentElement.dataset.theme && systemPrefersDark());
-      toggle.textContent = dark ? "Light" : "Dark";
-      toggle.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
-      toggle.setAttribute("aria-pressed", String(dark));
+      toggle.setAttribute("aria-checked", String(dark));
     }
     toggle.addEventListener("click", () => {
       const dark = document.documentElement.dataset.theme === "dark" ||
@@ -369,12 +388,12 @@ function header() {
       const theme = dark ? "light" : "dark";
       document.documentElement.dataset.theme = theme;
       try { localStorage.setItem("ccarc-theme", theme); } catch (_) {}
-      themeLabel();
+      syncThemeToggle();
     });
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-      if (!document.documentElement.dataset.theme) themeLabel();
+      if (!document.documentElement.dataset.theme) syncThemeToggle();
     });
-    themeLabel();
+    syncThemeToggle();
   </script>`;
 }
 
